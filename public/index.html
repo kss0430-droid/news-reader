@@ -48,7 +48,9 @@ function render() {
     link.href = n.link; link.target = '_blank'; link.rel = 'noopener';
     link.onclick = e => e.stopPropagation();
     const meta = el('small', n.source + ' · '); meta.append(link);
-    a.append(el('h2', n.title), el('p', n.summary), meta);
+    a.append(el('h2', n.title), el('p', n.summary));
+    if (n.original) { const o = el('p'); o.append(el('small', n.original)); a.append(o); }
+    a.append(meta);
     a.onclick = () => play(i);
     return a;
   }));

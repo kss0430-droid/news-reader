@@ -43,6 +43,18 @@ class BuildTest(unittest.TestCase):
         sources = {i["source"] for c in result["categories"] for i in c["items"]}
         self.assertNotIn("조선일보", sources)
 
+    def test_translates_english(self):
+        item = {"title": "Hello", "source": "BBC", "lang": "en-US"}
+        build.to_korean(item, lambda text: "안녕")
+        self.assertEqual((item["title"], item["original"], item["lang"]), ("안녕", "Hello", "ko-KR"))
+
+    def test_keeps_english_when_translation_fails(self):
+        def broken(text):
+            raise OSError("down")
+        item = {"title": "Hello", "source": "BBC", "lang": "en-US"}
+        self.assertIn("down", build.to_korean(item, broken))
+        self.assertEqual((item["title"], item["lang"]), ("Hello", "en-US"))
+
 
 if __name__ == "__main__":
     unittest.main()

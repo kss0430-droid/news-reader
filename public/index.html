@@ -32,6 +32,8 @@ footer{position:fixed;left:0;right:0;bottom:0;background:Canvas;border-top:1px s
 const $ = id => document.getElementById(id);
 const synth = window.speechSynthesis;
 let data, category = 0, index = 0, playing = false, token = 0;
+// 미리 만든 MP3를 하나의 플레이어로 이어 재생하면 화면이 꺼져도 들을 수 있다.
+const player = new Audio();
 
 function el(tag, text) { const e = document.createElement(tag); if (text) e.textContent = text; return e; }
 const items = () => data?.categories[category]?.items ?? [];
@@ -67,28 +69,39 @@ function mark() {
   $('play').textContent = playing ? '■ 멈춤' : '▶ 읽어주기';
 }
 
-function stop() { playing = false; token++; synth?.cancel(); mark(); }
+function stop() { playing = false; token++; player.pause(); synth?.cancel(); mark(); }
 
 // 긴 문장은 일부 브라우저에서 중간에 끊기므로 잘라서 읽는다.
 const chunks = text => text.match(/[^.!?…]{1,120}[.!?…]?\s*/g) ?? [];
 
 function play(from) {
-  if (!synth) return alert('이 브라우저는 음성 읽기를 지원하지 않습니다.');
   stop();
-  if (!items().length) return;
+  if (!items()[from]) return;
   index = from; playing = true;
   const run = ++token;
   const n = items()[index];
-  const lang = n.lang || 'ko-KR';
-  const number = lang.startsWith('en') ? `Number ${index + 1}.` : `${index + 1}번.`;
-  const parts = [`${number} ${n.title}.`, ...chunks(n.summary)];
-  // 전체 읽기에서 분야가 바뀌면 분야 이름을 먼저 알린다.
-  if (n.category && n.category !== items()[index - 1]?.category && lang.startsWith('ko')) parts.unshift(`${n.category} 뉴스.`);
   mark();
   $('list').children[index].scrollIntoView({behavior: 'smooth', block: 'center'});
+  if ('mediaSession' in navigator)
+    navigator.mediaSession.metadata = new MediaMetadata({title: n.title, artist: n.source, album: '오늘의 뉴스'});
+  if (!n.audio) return speakItem(n, run);
+  player.src = n.audio;
+  player.defaultPlaybackRate = player.playbackRate = Number($('rate').value);
+  player.onended = () => { if (run === token) advance(); };
+  // 음성 파일을 못 가져오면 브라우저 음성으로 읽는다.
+  player.onerror = () => { if (run === token) speakItem(n, run); };
+  player.play().catch(e => { if (run === token && e.name === 'NotAllowedError') stop(); });
+}
+
+const advance = () => index + 1 < items().length ? play(index + 1) : stop();
+
+function speakItem(n, run) {
+  if (!synth) return stop();
+  const lang = n.lang || 'ko-KR';
+  const parts = [`${n.title}.`, ...chunks(n.summary)];
   const speak = p => {
     if (run !== token) return;
-    if (p === parts.length) return index + 1 < items().length ? play(index + 1) : stop();
+    if (p === parts.length) return advance();
     const u = new SpeechSynthesisUtterance(parts[p]);
     u.lang = lang; u.rate = Number($('rate').value);
     u.voice = synth.getVoices().find(v => v.lang.replace('_', '-').startsWith(lang.slice(0, 2))) ?? null;
@@ -97,6 +110,16 @@ function play(from) {
     synth.speak(u);
   };
   speak(0);
+}
+
+// 전화 등으로 휴대폰이 재생을 멈추면 버튼도 맞춘다.
+player.onpause = () => { if (playing && player.paused && !player.ended) { playing = false; mark(); } };
+$('rate').onchange = () => { player.defaultPlaybackRate = player.playbackRate = Number($('rate').value); };
+if ('mediaSession' in navigator) {
+  const actions = {play: () => play(index), pause: stop,
+    previoustrack: () => play(Math.max(index - 1, 0)),
+    nexttrack: () => play(Math.min(index + 1, items().length - 1))};
+  for (const [name, handler] of Object.entries(actions)) navigator.mediaSession.setActionHandler(name, handler);
 }
 
 $('play').onclick = () => playing ? stop() : play(index);

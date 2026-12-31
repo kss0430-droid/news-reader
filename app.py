@@ -9,10 +9,19 @@ import build
 REFRESH_SECONDS = 30 * 60
 
 
+def make_audio():
+    try:
+        import tts
+    except ImportError:  # edge-tts 가 없으면 브라우저 음성으로 읽는다
+        return
+    tts.main()
+
+
 def refresh_forever():
     while True:
         try:
-            build.main()
+            if build.main() == 0:
+                make_audio()
         except Exception as error:
             print("갱신 실패:", error)
         time.sleep(REFRESH_SECONDS)

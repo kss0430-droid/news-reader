@@ -68,9 +68,9 @@ def parse_feed(data, feed):
     return items
 
 
-def fetch(url):
+def fetch(url, waits=(5, 15)):
     request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (news-reader)"})
-    for wait in (5, 15, None):
+    for wait in (*waits, None):
         try:
             with urllib.request.urlopen(request, timeout=20) as response:
                 return response.read()
@@ -82,24 +82,28 @@ def fetch(url):
 
 def translate(text):
     """영어를 한국어로 번역. 키가 필요 없는 구글 번역 주소(비공식)를 쓴다."""
-    time.sleep(1)  # 요청이 몰리면 거절당한다
     query = urllib.parse.urlencode({"client": "gtx", "sl": "en", "tl": "ko", "dt": "t", "q": text})
-    data = json.loads(fetch("https://translate.googleapis.com/translate_a/single?" + query))
+    data = json.loads(fetch("https://translate.googleapis.com/translate_a/single?" + query, waits=()))
     return "".join(part[0] for part in data[0]).strip()
 
 
-def to_korean(item, translator):
-    """번역에 실패하면 영어 원문을 그대로 둔다."""
+def to_korean(items, translator):
+    """제목을 한 번의 요청으로 묶어 번역한다. 실패하면 영어 원문을 그대로 둔다."""
+    if not items:
+        return None
     for attempt in (1, 2):
         try:
-            title = translator(item["title"])
+            titles = translator("\n".join(i["title"] for i in items)).split("\n")
+            if len(titles) != len(items):
+                raise ValueError("번역 결과의 줄 수가 다름")
             break
         except Exception as error:
             if attempt == 2:
-                return f'번역 {item["source"]}: {error}'
-            time.sleep(3)
-    if title:
-        item.update(title=title, original=item["title"], lang="ko-KR")
+                return f"번역: {error}"
+            time.sleep(10)
+    for item, title in zip(items, titles):
+        if title.strip():
+            item.update(title=title.strip(), original=item["title"], lang="ko-KR")
 
 
 def build(fetcher=fetch, now=None, translator=translate):
@@ -123,12 +127,12 @@ def build(fetcher=fetch, now=None, translator=translate):
             recent = not item["published"] or now - datetime.fromisoformat(item["published"]) <= max_age
             if item["source"].lower() not in excluded and key not in seen and recent and added < feed.get("limit", PER_CATEGORY):
                 seen.add(key)
-                if item["lang"].startswith("en"):
-                    error = to_korean(item, translator)
-                    if error:
-                        errors.append(error)
                 bucket.append(item)
                 added += 1
+    english = [i for items in categories.values() for i in items if i["lang"].startswith("en")]
+    error = to_korean(english, translator)
+    if error:
+        errors.append(error)
     return {"updated": now.isoformat(), "errors": errors,
             "categories": [{"name": n, "items": i} for n, i in categories.items() if i]}
 

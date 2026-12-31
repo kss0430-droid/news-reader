@@ -1,0 +1,15 @@
+[
+  {"category": "주요", "source": "연합뉴스", "url": "https://www.yna.co.kr/rss/news.xml"},
+  {"category": "주요", "source": "구글뉴스", "url": "https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko", "title_only": true},
+  {"category": "뉴스타파", "source": "뉴스타파", "url": "https://news.google.com/rss/search?q=site:newstapa.org+when:7d&hl=ko&gl=KR&ceid=KR:ko", "title_only": true, "max_age_hours": 168},
+  {"category": "국내", "source": "구글뉴스", "url": "https://news.google.com/rss/headlines/section/topic/NATION?hl=ko&gl=KR&ceid=KR:ko", "title_only": true},
+  {"category": "경제", "source": "구글뉴스", "url": "https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=ko&gl=KR&ceid=KR:ko", "title_only": true},
+  {"category": "국제", "source": "구글뉴스", "url": "https://news.google.com/rss/headlines/section/topic/WORLD?hl=ko&gl=KR&ceid=KR:ko", "title_only": true},
+  {"category": "IT·과학", "source": "구글뉴스", "url": "https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=ko&gl=KR&ceid=KR:ko", "title_only": true},
+  {"category": "스포츠", "source": "구글뉴스", "url": "https://news.google.com/rss/headlines/section/topic/SPORTS?hl=ko&gl=KR&ceid=KR:ko", "title_only": true},
+  {"category": "해외", "source": "BBC", "url": "https://news.google.com/rss/search?q=site:bbc.com+when:1d&hl=en-US&gl=US&ceid=US:en", "title_only": true, "lang": "en-US", "limit": 3},
+  {"category": "해외", "source": "CNN", "url": "https://news.google.com/rss/search?q=site:cnn.com+when:1d&hl=en-US&gl=US&ceid=US:en", "title_only": true, "lang": "en-US", "limit": 3},
+  {"category": "해외", "source": "Bloomberg", "url": "https://news.google.com/rss/search?q=site:bloomberg.com+when:1d&hl=en-US&gl=US&ceid=US:en", "title_only": true, "lang": "en-US", "limit": 3},
+  {"category": "해외", "source": "Reuters", "url": "https://news.google.com/rss/search?q=site:reuters.com+when:1d&hl=en-US&gl=US&ceid=US:en", "title_only": true, "lang": "en-US", "limit": 3},
+  {"category": "해외", "source": "AP", "url": "https://news.google.com/rss/search?q=site:apnews.com+when:1d&hl=en-US&gl=US&ceid=US:en", "title_only": true, "lang": "en-US", "limit": 3}
+]

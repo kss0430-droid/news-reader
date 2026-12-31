@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘의 뉴스</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root{color-scheme:light dark;--line:#8884;--accent:#2563eb}
+body{font-family:system-ui,sans-serif;max-width:640px;margin:0 auto;padding:16px 16px 120px;line-height:1.6;word-break:keep-all}
+h1{margin:0}#updated{opacity:.7;font-size:14px}
+#tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+button,select{font:inherit;padding:8px 14px;border-radius:20px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}
+button[aria-pressed=true],#play{background:var(--accent);color:#fff;border-color:var(--accent)}
+article{padding:12px;border-bottom:1px solid var(--line);cursor:pointer}
+article.now{background:#2563eb22;border-radius:8px}
+article h2{font-size:17px;margin:0}article p{margin:4px 0;font-size:15px}
+article small{opacity:.7}
+footer{position:fixed;left:0;right:0;bottom:0;background:Canvas;border-top:1px solid var(--line);padding:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<h1>오늘의 뉴스</h1>
+<div id="updated">불러오는 중…</div>
+<div id="tabs"></div>
+<main id="list"></main>
+<footer>
+  <button id="prev">이전</button><button id="play">▶ 읽어주기</button><button id="next">다음</button>
+  <select id="rate" aria-label="읽기 속도"><option value="0.9">느리게</option><option value="1" selected>보통</option><option value="1.2">빠르게</option><option value="1.5">아주 빠르게</option></select>
+</footer>
+<script>
+const $ = id => document.getElementById(id);
+const synth = window.speechSynthesis;
+let data, category = 0, index = 0, playing = false, token = 0;
+
+function el(tag, text) { const e = document.createElement(tag); if (text) e.textContent = text; return e; }
+const items = () => data?.categories[category]?.items ?? [];
+
+function render() {
+  $('tabs').replaceChildren(...data.categories.map((c, i) => {
+    const b = el('button', c.name);
+    b.setAttribute('aria-pressed', i === category);
+    b.onclick = () => { stop(); category = i; index = 0; render(); };
+    return b;
+  }));
+  $('list').replaceChildren(...items().map((n, i) => {
+    const a = el('article'), link = el('a', '원문');
+    link.href = n.link; link.target = '_blank'; link.rel = 'noopener';
+    link.onclick = e => e.stopPropagation();
+    const meta = el('small', n.source + ' · '); meta.append(link);
+    a.append(el('h2', n.title), el('p', n.summary), meta);
+    a.onclick = () => play(i);
+    return a;
+  }));
+}
+
+function mark() {
+  [...$('list').children].forEach((a, i) => a.classList.toggle('now', playing && i === index));
+  $('play').textContent = playing ? '■ 멈춤' : '▶ 읽어주기';
+}
+
+function stop() { playing = false; token++; synth?.cancel(); mark(); }
+
+// 긴 문장은 일부 브라우저에서 중간에 끊기므로 잘라서 읽는다.
+const chunks = text => text.match(/[^.!?…]{1,120}[.!?…]?\s*/g) ?? [];
+
+function play(from) {
+  if (!synth) return alert('이 브라우저는 음성 읽기를 지원하지 않습니다.');
+  stop();
+  if (!items().length) return;
+  index = from; playing = true;
+  const run = ++token;
+  const n = items()[index];
+  const lang = n.lang || 'ko-KR';
+  const number = lang.startsWith('en') ? `Number ${index + 1}.` : `${index + 1}번.`;
+  const parts = [`${number} ${n.title}.`, ...chunks(n.summary)];
+  mark();
+  $('list').children[index].scrollIntoView({behavior: 'smooth', block: 'center'});
+  const speak = p => {
+    if (run !== token) return;
+    if (p === parts.length) return index + 1 < items().length ? play(index + 1) : stop();
+    const u = new SpeechSynthesisUtterance(parts[p]);
+    u.lang = lang; u.rate = Number($('rate').value);
+    u.voice = synth.getVoices().find(v => v.lang.replace('_', '-').startsWith(lang.slice(0, 2))) ?? null;
+    u.onend = () => speak(p + 1);
+    u.onerror = () => { if (run === token) stop(); };
+    synth.speak(u);
+  };
+  speak(0);
+}
+
+$('play').onclick = () => playing ? stop() : play(index);
+$('prev').onclick = () => play(Math.max(index - 1, 0));
+$('next').onclick = () => play(Math.min(index + 1, items().length - 1));
+synth?.getVoices();
+
+async function load() {
+  try {
+    const res = await fetch('news.json', {cache: 'no-store'});
+    if (!res.ok) throw new Error(res.status);
+    const fresh = await res.json();
+    if (fresh.updated === data?.updated) return;
+    stop(); data = fresh; category = 0; index = 0;
+    $('updated').textContent = new Date(data.updated).toLocaleString('ko-KR') + ' 기준';
+    render();
+  } catch {
+    if (!data) $('updated').textContent = '아직 뉴스가 없습니다. 잠시 뒤 새로고침해 주세요.';
+  }
+}
+load();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !playing) load(); });
+</script>
+</body>
+</html>

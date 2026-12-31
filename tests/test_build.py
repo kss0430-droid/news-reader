@@ -59,6 +59,14 @@ class BuildTest(unittest.TestCase):
         self.assertIn("down", build.to_korean(items, broken))
         self.assertEqual((items[0]["title"], items[0]["lang"]), ("Hello", "en-US"))
 
+    def test_offline_translation_only_touches_english(self):
+        import translate_offline
+        news = {"categories": [{"items": [{"title": "Hello", "lang": "en-US"}, {"title": "안녕", "lang": "ko-KR"}]}]}
+        items = translate_offline.pending(news)
+        self.assertEqual(len(items), 1)
+        translate_offline.apply(items, lambda text: "여보세요")
+        self.assertEqual((items[0]["title"], items[0]["original"], items[0]["lang"]), ("여보세요", "Hello", "ko-KR"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -22,6 +22,21 @@ jobs:
         with:
           python-version: "3.x"
       - run: python build.py
+      # 구글 번역이 실패해 영어 제목이 남았을 때만 공개 번역 모델을 돌린다.
+      - id: english
+        run: python -c "import json,translate_offline as t; print('count=%d' % len(t.pending(json.load(open('public/news.json')))))" >> "$GITHUB_OUTPUT"
+      - if: steps.english.outputs.count != '0'
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface
+          key: nllb-200-distilled-600M
+      - if: steps.english.outputs.count != '0'
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install transformers==5.27.1 sentencepiece
+          python translate_offline.py
       - run: pip install edge-tts==7.4.3
       # 음성 생성이 실패해도 배포는 계속한다 (브라우저 음성으로 대신 읽음).
       - run: python tts.py

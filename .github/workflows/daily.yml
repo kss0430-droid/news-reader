@@ -22,6 +22,8 @@ jobs:
         with:
           python-version: "3.x"
       - run: python build.py
+        env:
+          TRANSLATE_URL: ${{ secrets.TRANSLATE_URL }}
       # 구글 번역이 실패해 영어 제목이 남았을 때만 공개 번역 모델을 돌린다.
       - id: english
         run: python -c "import json,translate_offline as t; print('count=%d' % len(t.pending(json.load(open('public/news.json')))))" >> "$GITHUB_OUTPUT"

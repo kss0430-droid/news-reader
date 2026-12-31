@@ -1,6 +1,7 @@
 """RSS를 모아 public/news.json 을 만든다. 표준 라이브러리만 사용."""
 import html
 import json
+import os
 import re
 import sys
 import time
@@ -81,7 +82,19 @@ def fetch(url, waits=(5, 15)):
 
 
 def translate(text):
-    """영어를 한국어로 번역. 키가 필요 없는 구글 번역 주소(비공식)를 쓴다."""
+    """영어를 한국어로 번역.
+
+    TRANSLATE_URL(내 Apps Script 웹 앱, translate.gs)이 있으면 그것을 쓰고,
+    없으면 키가 필요 없는 구글 번역 주소(비공식)를 쓴다.
+    """
+    url = os.environ.get("TRANSLATE_URL", "").strip()
+    if url:
+        request = urllib.request.Request(url, data=json.dumps({"text": text}).encode(),
+                                         headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=60) as response:
+            result = json.loads(response.read())["text"]
+        print("Apps Script 번역 사용")
+        return result.strip()
     query = urllib.parse.urlencode({"client": "gtx", "sl": "en", "tl": "ko", "dt": "t", "q": text})
     data = json.loads(fetch("https://translate.googleapis.com/translate_a/single?" + query, waits=()))
     return "".join(part[0] for part in data[0]).strip()

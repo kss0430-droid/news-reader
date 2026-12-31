@@ -36,6 +36,12 @@ let data, category = 0, index = 0, playing = false, token = 0;
 function el(tag, text) { const e = document.createElement(tag); if (text) e.textContent = text; return e; }
 const items = () => data?.categories[category]?.items ?? [];
 
+// 맨 앞에 모든 분야를 이어 붙인 "전체" 탭을 둔다.
+function withAll(news) {
+  const all = news.categories.flatMap(c => c.items.map(n => ({...n, category: c.name})));
+  return {...news, categories: [{name: '전체', items: all}, ...news.categories]};
+}
+
 function render() {
   $('tabs').replaceChildren(...data.categories.map((c, i) => {
     const b = el('button', c.name);
@@ -47,7 +53,7 @@ function render() {
     const a = el('article'), link = el('a', '원문');
     link.href = n.link; link.target = '_blank'; link.rel = 'noopener';
     link.onclick = e => e.stopPropagation();
-    const meta = el('small', n.source + ' · '); meta.append(link);
+    const meta = el('small', [n.category, n.source].filter(Boolean).join(' · ') + ' · '); meta.append(link);
     a.append(el('h2', n.title), el('p', n.summary));
     if (n.original) { const o = el('p'); o.append(el('small', n.original)); a.append(o); }
     a.append(meta);
@@ -76,6 +82,8 @@ function play(from) {
   const lang = n.lang || 'ko-KR';
   const number = lang.startsWith('en') ? `Number ${index + 1}.` : `${index + 1}번.`;
   const parts = [`${number} ${n.title}.`, ...chunks(n.summary)];
+  // 전체 읽기에서 분야가 바뀌면 분야 이름을 먼저 알린다.
+  if (n.category && n.category !== items()[index - 1]?.category && lang.startsWith('ko')) parts.unshift(`${n.category} 뉴스.`);
   mark();
   $('list').children[index].scrollIntoView({behavior: 'smooth', block: 'center'});
   const speak = p => {
@@ -102,7 +110,7 @@ async function load() {
     if (!res.ok) throw new Error(res.status);
     const fresh = await res.json();
     if (fresh.updated === data?.updated) return;
-    stop(); data = fresh; category = 0; index = 0;
+    stop(); data = withAll(fresh); category = 0; index = 0;
     $('updated').textContent = new Date(data.updated).toLocaleString('ko-KR') + ' 기준';
     render();
   } catch {

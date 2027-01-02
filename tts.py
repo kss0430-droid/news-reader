@@ -9,6 +9,8 @@ import edge_tts
 import build
 
 AUDIO = build.OUT.parent / "audio"
+MORNING = build.OUT.parent / "morning.mp3"
+MORNING_PER_CATEGORY = 3
 VOICES = {"ko": "ko-KR-SunHiNeural", "en": "en-US-JennyNeural"}
 
 
@@ -57,11 +59,23 @@ async def run(news):
     return sum("audio" in job[0] for job in jobs), len(jobs)
 
 
+def morning_briefing(news):
+    """분야별 앞 3건을 한 파일로 잇는다. 휴대폰 자동화(알람)가 이 파일을 재생한다."""
+    # edge-tts 의 MP3는 형식이 모두 같아 이어 붙이기만 하면 된다.
+    parts = [build.OUT.parent / item["audio"]
+             for category in news["categories"]
+             for item in category["items"][:MORNING_PER_CATEGORY] if "audio" in item]
+    if parts:
+        MORNING.write_bytes(b"".join(part.read_bytes() for part in parts))
+    return len(parts)
+
+
 def main():
     news = json.loads(build.OUT.read_text(encoding="utf-8"))
     made, total = asyncio.run(run(news))
     build.OUT.write_text(json.dumps(news, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"음성 {made}/{total}건")
+    print(f"아침 브리핑 {morning_briefing(news)}건")
 
 
 if __name__ == "__main__":
